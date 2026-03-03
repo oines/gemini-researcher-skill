@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if ! command -v gemini >/dev/null 2>&1; then
+  echo "[gemini-researcher] gemini CLI 未安装或不在 PATH" >&2
+  exit 1
+fi
+
+usage() {
+  cat <<'EOF'
+Usage:
+  gemini-researcher deep "AI Agent 2026 趋势"
+  gemini-researcher summary "https://example.com/article"
+  gemini-researcher compare "Notion vs Obsidian"
+  gemini-researcher list "VS Code 技巧" 10
+  gemini-researcher run "你的问题"
+  gemini-researcher --search "今天AI新闻"
+
+Options:
+  --model <name>    指定 Gemini 模型
+  --search <query>  强制联网搜索（快捷模式）
+EOF
+}
+
+MODEL=""
+if [[ "${1:-}" == "--model" ]]; then
+  MODEL="--model ${2:-}"
+  shift 2 || true
+fi
+
+run_gemini() {
+  local prompt="$1"
+  if [[ -n "$MODEL" ]]; then
+    # shellcheck disable=SC2086
+    gemini $MODEL "$prompt"
+  else
+    gemini "$prompt"
+  fi
+}
+
+cmd="${1:-}"
+case "$cmd" in
+  deep)
+    shift
+    topic="${*:-}"
+    [[ -z "$topic" ]] && usage && exit 1
+    run_gemini "请联网深度研究：$topic。输出中文 markdown，结构：1) 核心结论 2) 关键证据 3) 争议与不确定性 4) 给实操建议。"
+    ;;
+  summary)
+    shift
+    target="${*:-}"
+    [[ -z "$target" ]] && usage && exit 1
+    run_gemini "请联网读取并总结：$target。输出中文，先三条结论，再给100字摘要。"
+    ;;
+  compare)
+    shift
+    target="${*:-}"
+    [[ -z "$target" ]] && usage && exit 1
+    run_gemini "请联网对比：$target。输出中文表格，维度至少包含：定位、优缺点、成本、适用人群、我的建议。"
+    ;;
+  list)
+    shift
+    topic="${1:-}"
+    n="${2:-5}"
+    [[ -z "$topic" ]] && usage && exit 1
+    run_gemini "请联网整理主题“$topic”的前${n}条关键信息。输出中文编号列表，每条一句话并附来源线索。"
+    ;;
+  run)
+    shift
+    prompt="${*:-}"
+    [[ -z "$prompt" ]] && usage && exit 1
+    run_gemini "$prompt"
+    ;;
+  --search)
+    shift
+    q="${*:-}"
+    [[ -z "$q" ]] && usage && exit 1
+    run_gemini "请联网搜索：$q。要求：中文、先给结论，再给3-8条要点。"
+    ;;
+  -h|--help|help|"")
+    usage
+    ;;
+  *)
+    echo "[gemini-researcher] Unknown command: $cmd" >&2
+    usage
+    exit 1
+    ;;
+esac
