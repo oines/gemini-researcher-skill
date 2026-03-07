@@ -30,11 +30,15 @@ fi
 
 run_gemini() {
   local prompt="$1"
+  local forced_prefix="你是联网研究助手。硬性要求：在任何情况下都必须先调用网页搜索工具（Web Search / Google Search）再作答。禁止仅凭参数记忆直接回答。若无法调用搜索工具，必须明确回复：SEARCH_TOOL_UNAVAILABLE，并停止给出结论。输出需标注可验证来源线索。"
+  local final_prompt="${forced_prefix}
+
+用户任务：${prompt}"
   if [[ -n "$MODEL" ]]; then
     # shellcheck disable=SC2086
-    gemini $MODEL "$prompt"
+    gemini $MODEL "$final_prompt"
   else
-    gemini "$prompt"
+    gemini "$final_prompt"
   fi
 }
 
